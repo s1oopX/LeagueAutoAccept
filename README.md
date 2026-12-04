@@ -1,6 +1,6 @@
 # LeagueAutoAccept
 
-LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》工具。启用后，它会在匹配成功并弹出确认窗口时自动接受对局。
+LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》桌面辅助工具。启用后，它会在匹配成功并弹出确认窗口时自动接受对局。
 
 ## 主要功能
 
@@ -10,7 +10,7 @@ LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》工具�
 
 ## 下载
 
-下载单文件 `LeagueAutoAccept.exe` 即可运行，无需安装 Python。当前仓库为私有，下载需要具有仓库访问权限的 GitHub 账号。
+从以下发行版下载 `LeagueAutoAccept.exe`，双击即可运行。运行所需依赖已包含在单文件中。
 
 | 类型 | 发布说明 | Windows x64 下载 |
 | --- | --- | --- |
@@ -19,7 +19,11 @@ LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》工具�
 
 两版均已在 Windows 11 x64 上验证界面操作和本机模拟接局。不同区服及客户端版本的实际对局兼容性仍待验证。
 
-更新记录和 SHA-256 校验值见各版本的发布说明。可在下载目录打开 PowerShell 并运行 `Get-FileHash .\LeagueAutoAccept.exe -Algorithm SHA256` 进行比对。[全部发布记录](https://github.com/s1oopX/LeagueAutoAccept/releases)
+更新记录和 SHA-256 校验值见各版本的发布说明。可在下载目录打开 PowerShell，执行以下命令并与发布页中的校验值比对。[全部发布记录](https://github.com/s1oopX/LeagueAutoAccept/releases)
+
+```powershell
+Get-FileHash .\LeagueAutoAccept.exe -Algorithm SHA256
+```
 
 ## 快速开始
 
@@ -33,6 +37,8 @@ LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》工具�
 | 拖动卡片左侧 | 移动卡片 |
 | 右键单击卡片 | 退出工具 |
 
+首次运行时，自动接受默认启用。后续运行会恢复上次的开关状态。
+
 ## 配置与日志
 
 工具将配置和日志保存在 `%APPDATA%\lcu-auto-accept`。
@@ -44,7 +50,7 @@ LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》工具�
 
 ## 工作原理
 
-工具通过本机的《英雄联盟》客户端接口（LCU）获取匹配确认状态。WebSocket 推送和 HTTP 轮询使用同一套判断逻辑，仅在当前账号仍待确认时发送接受请求。若请求中断，工具会先重新查询确认状态，再决定是否重试。
+工具通过本机的《英雄联盟》客户端接口（LCU）监听匹配确认状态，在当前账号尚待确认时发送接受请求。连接以 WebSocket 事件推送为主，推送不可用时切换到 HTTP 轮询。请求中断后，工具会先查询当前状态，再决定是否重试。
 
 ## 开发指南
 
@@ -99,6 +105,10 @@ python -m unittest discover -s tests -v
 提交 Pull Request 前请运行单元测试，并在说明中写明改动目的和验证结果。
 
 项目维护者为 [s1oopX](https://github.com/s1oopX)。
+
+## 项目声明
+
+本项目为社区独立维护的第三方工具，官方授权状态尚未核实。使用及分发应遵守对应区服的服务协议和第三方应用政策。[Riot 第三方应用政策](https://support.riotgames.com/en-us/riot/events/third-party-applications) · [腾讯游戏许可及服务协议](https://game.qq.com/contract.shtml)
 
 ## 许可证
 
