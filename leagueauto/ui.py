@@ -1,15 +1,19 @@
 # -*- coding: utf-8 -*-
 """极简卡片界面。
 
-Tk 只负责窗口和鼠标事件，画面全部由 PIL 绘制后用 UpdateLayeredWindow 贴上去。
+Win32 负责窗口和鼠标事件，画面全部由 PIL 绘制后用 UpdateLayeredWindow 贴上去。
 静态底图只渲染一次，滑钮预生成 13 档帧，静止时 CPU 占用为 0。
 """
 
+import ctypes
 import os
 import time
-import traceback
 
 from . import common, worker
+from .native_window import (
+    ANIMATION_TIMER, WM_CAPTURECHANGED, WM_CLOSE, WM_DISPLAYCHANGE, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_TIMER, PopupWindow,
+)
 from .win32 import LayeredWindow, virtual_screen
 
 log = common.log
@@ -42,27 +46,14 @@ FONT_FALLBACK = r"C:\Windows\Fonts\msyh.ttf"
 
 class Card:
     def __init__(self, cfg):
-        import tkinter as tk
         from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-        self.tk, self.Image, self.ImageDraw = tk, Image, ImageDraw
+        self.Image, self.ImageDraw = Image, ImageDraw
         self.ImageFilter, self.ImageFont = ImageFilter, ImageFont
         self.cfg = cfg
 
         self.S = common.dpi_scale()
         self.vx, self.vy, self.vw, self.vh = virtual_screen()
-
-        self.root = tk.Tk()
-        self.root.overrideredirect(True)
-        self.root.attributes("-topmost", True)
-        self.root.configure(bg="#010203")   # ULW 会盖满整块，这个颜色不可见
-        # 进程已是 PMv2 感知，Tk 默认还会按 1.25 再缩一次，坐标就和物理像素对不上
-        try:
-            self.root.tk.call("tk", "scaling", 1.0)
-        except Exception:
-            pass
-        self.root.withdraw()
-        self.win = LayeredWindow(lambda: self.root.winfo_id())
 
         self._layout()
 
@@ -76,8 +67,10 @@ class Card:
 
         position = float(worker.STATE.is_enabled())
         self.state = {"pos": position, "from": position, "to": position, "t0": 0.0}
-        self._animation = None
-        self.press = {"x": 0, "y": 0, "wx": 0, "wy": 0, "moved": False, "on_knob": False}
+        self._animation = False
+        self.press = {
+            "x": 0, "y": 0, "wx": 0, "wy": 0, "active": False, "moved": False, "on_knob": False,
+        }
 
     # ------------------------------------------------------------ 布局
     def _px(self, v):
@@ -172,18 +165,6 @@ class Card:
         self.pos[0] = max(self.vx, min(self.pos[0], self.vx + self.vw - self.WIN_W))
         self.pos[1] = max(self.vy, min(self.pos[1], self.vy + self.vh - self.WIN_H))
 
-    def _apply_geometry(self):
-        """尺寸交给 Tk，位置尽量也给出。
-
-        Tk 把负的 X/Y 解释成「距右/下边缘的距离」，副屏在左侧时坐标就是负的，
-        这时只给尺寸，位置交给随后的 UpdateLayeredWindow（绝对坐标）。
-        """
-        x, y = self.pos
-        if x >= 0 and y >= 0:
-            self.root.geometry("%dx%d+%d+%d" % (self.WIN_W, self.WIN_H, x, y))
-        else:
-            self.root.geometry("%dx%d" % (self.WIN_W, self.WIN_H))
-
     # ------------------------------------------------------------ 渲染
     def render(self):
         im = self.CHROME.copy()
@@ -192,29 +173,22 @@ class Card:
         return im
 
     def present(self):
-        self.win.update(self.render(), self.pos[0], self.pos[1])
+        if not self.win.update(self.render(), self.pos[0], self.pos[1]):
+            raise ctypes.WinError(ctypes.get_last_error())
 
     def _tick(self):
-        self._animation = None
         progress = min(1.0, (time.monotonic() * 1000 - self.state["t0"]) / ANIM_MS)
         span = self.state["to"] - self.state["from"]
         self.state["pos"] = self.state["from"] + span * (1.0 - (1.0 - progress) ** 3)
-        try:
-            self.present()
-        finally:
-            if progress < 1.0:
-                self._animation = self.root.after(TICK_ACTIVE_MS, self._tick)
+        if progress >= 1.0:
+            self.popup.stop_animation()
+            self._animation = False
+        self.present()
 
     # ------------------------------------------------------------ 交互
-    def _in_toggle_zone(self, x, y):
+    def _in_toggle_zone(self, x):
         """只有右侧滑钮区响应开关，左侧纯拖拽手柄——杜绝挪位置时误关。"""
         return x - self.PAD >= self.TX - self._px(8)
-
-    def _set_cursor(self, name):
-        try:
-            self.root.configure(cursor=name)
-        except Exception:
-            pass
 
     def _toggle(self):
         on = not worker.STATE.is_enabled()
@@ -226,8 +200,9 @@ class Card:
         self.state["from"] = self.state["pos"]
         self.state["to"] = float(on)
         self.state["t0"] = time.monotonic() * 1000
-        if self._animation is None:
-            self._animation = self.root.after_idle(self._tick)
+        if not self._animation:
+            self.popup.start_animation(TICK_ACTIVE_MS)
+            self._animation = True
 
     def _save_pos(self):
         self.cfg["x"], self.cfg["y"] = self.pos[0], self.pos[1]
@@ -236,19 +211,22 @@ class Card:
     def _quit(self):
         worker.stop()
         self._save_pos()
-        self.root.destroy()
+        self.popup.close()
 
-    def _on_press(self, e):
-        self.press.update(x=e.x_root, y=e.y_root, wx=self.pos[0], wy=self.pos[1],
-                          moved=False, on_knob=self._in_toggle_zone(e.x, e.y))
+    def _on_press(self, x, y):
+        screen_x, screen_y = self.popup.client_to_screen(x, y)
+        self.press.update(x=screen_x, y=screen_y, wx=self.pos[0], wy=self.pos[1],
+                          active=True, moved=False, on_knob=self._in_toggle_zone(x))
+        self.popup.capture()
 
-    def _on_drag(self, e):
-        dx, dy = e.x_root - self.press["x"], e.y_root - self.press["y"]
+    def _on_drag(self, x, y):
+        screen_x, screen_y = self.popup.client_to_screen(x, y)
+        dx, dy = screen_x - self.press["x"], screen_y - self.press["y"]
         if not self.press["moved"] and abs(dx) <= 4 and abs(dy) <= 4:
             return
         if not self.press["moved"]:
             self.press["moved"] = True
-            self._set_cursor("fleur")     # 只有真拖起来了才换移动光标
+            self.popup.set_cursor("move")
 
         self.vx, self.vy, self.vw, self.vh = virtual_screen()
         nx, ny = self.press["wx"] + dx, self.press["wy"] + dy
@@ -267,40 +245,61 @@ class Card:
         self.pos[1] = max(self.vy, min(ny, self.vy + self.vh - self.WIN_H))
         self.win.move(self.pos[0], self.pos[1])
 
-    def _on_release(self, e):
+    def _on_release(self, x):
+        self.press["active"] = False
+        self.popup.release_capture()
         if self.press["moved"]:
             self._save_pos()
-            self._set_cursor("arrow")
-            return
-        # 按下与松手都要在滑钮上才算点击：从左侧拖到滑钮上松手不该误切换
-        if self.press["on_knob"] and self._in_toggle_zone(e.x, e.y):
+        elif self.press["on_knob"] and self._in_toggle_zone(x):
             self._toggle()
+        self._on_motion(x)
 
-    def _on_motion(self, e):
-        if not self.press["moved"]:
-            self._set_cursor("hand2" if self._in_toggle_zone(e.x, e.y) else "arrow")
+    def _on_motion(self, x):
+        self.popup.set_cursor("hand" if self._in_toggle_zone(x) else "arrow")
+
+    def _on_message(self, message, wparam, lparam):
+        if message in (WM_CLOSE, WM_RBUTTONDOWN):
+            self._quit()
+        elif message == WM_TIMER and wparam == ANIMATION_TIMER:
+            if self._animation:
+                self._tick()
+        elif message == WM_DISPLAYCHANGE:
+            self._clamp_into_desktop()
+            self.win.move(*self.pos)
+        elif message == WM_CAPTURECHANGED:
+            if self.press["active"]:
+                self.press["active"] = False
+                if self.press["moved"]:
+                    self._save_pos()
+                self.popup.set_cursor("arrow")
+        elif message in (WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE):
+            x = ctypes.c_short(lparam).value
+            y = ctypes.c_short(lparam >> 16).value
+            if message == WM_LBUTTONDOWN:
+                self._on_press(x, y)
+            elif message == WM_LBUTTONUP:
+                if self.press["active"]:
+                    self._on_release(x)
+            elif self.press["active"]:
+                self._on_drag(x, y)
+            else:
+                self._on_motion(x)
+        else:
+            return False
+        return True
 
     # ------------------------------------------------------------ 启动
     def run(self):
-        root = self.root
-        root.bind("<ButtonPress-1>", self._on_press)
-        root.bind("<B1-Motion>", self._on_drag)
-        root.bind("<ButtonRelease-1>", self._on_release)
-        root.bind("<Motion>", self._on_motion)
-        root.bind("<Button-3>", lambda e: self._quit())   # 右键直接退出
-
-        self._apply_geometry()
-        root.deiconify()
-        root.update()                 # Tk 在这步会重建窗口，句柄变了
-        self.present()
-
-        # 打包后没有控制台，Tk 回调里的异常必须落日志
-        root.report_callback_exception = (
-            lambda *a: log("界面异常\n" + "".join(traceback.format_exception(*a))))
-        log("界面启动 dpi=%s scale=%.2f 开关=%s"
-            % (common.DPI_MODE, self.S, worker.STATE.is_enabled()))
-        root.protocol("WM_DELETE_WINDOW", self._quit)
-        root.mainloop()
+        self.popup = PopupWindow(*self.pos, self.WIN_W, self.WIN_H, self._on_message)
+        try:
+            self.win = LayeredWindow(lambda: self.popup.hwnd)
+            self.present()
+            self.popup.show()
+            log("界面启动 dpi=%s scale=%.2f 开关=%s"
+                % (common.DPI_MODE, self.S, worker.STATE.is_enabled()))
+            self.popup.run()
+        finally:
+            self.popup.dispose()
 
 
 def run(cfg):

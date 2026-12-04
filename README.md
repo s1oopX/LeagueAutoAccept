@@ -10,12 +10,12 @@
 
 ## 下载与运行
 
-[下载 LeagueAutoAccept.exe（Windows x64）](https://github.com/s1oopX/LeagueAutoAccept/releases/latest/download/LeagueAutoAccept.exe)
+[下载 v1.1.0-beta.1 预发行版（Windows 10/11 x64，10.42 MB）](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v1.1.0-beta.1/LeagueAutoAccept.exe)
 
 下载后双击 EXE，即可看到屏幕右下角的开关卡片。运行所需依赖已打包，无需安装 Python。
 登录英雄联盟客户端后，打开卡片上的开关，即可在匹配弹出确认窗口时自动接受。
 
-各版本的更新说明和 SHA-256 校验值见 [GitHub Releases](https://github.com/s1oopX/LeagueAutoAccept/releases)。
+各版本的更新说明和 SHA-256 校验值见 [GitHub Releases](https://github.com/s1oopX/LeagueAutoAccept/releases)。正式版下载见 [Latest](https://github.com/s1oopX/LeagueAutoAccept/releases/latest)。
 
 | 操作 | 效果 |
 | --- | --- |
@@ -70,6 +70,7 @@ lcu-auto-accept/
 │   ├── lcu.py                  ← 找凭据、HTTP、WebSocket 帧
 │   ├── worker.py               ← 后台线程：WindowState + handle() + WS/轮询
 │   ├── win32.py                ← Win32 声明、分层窗口、进程探测、单实例
+│   ├── native_window.py        ← 原生窗口和消息循环
 │   └── ui.py                   ← 卡片界面
 ├── tests/test_core.py          ← 单元测试
 ├── icon.ico / app.spec / build.bat / requirements.txt
@@ -84,6 +85,8 @@ build.bat
 
 产物直接生成在项目根目录，为 `LeagueAutoAccept.exe`。运行时依赖已打包到单个文件中。
 调试时直接 `python main.pyw`，能看到报错。
+
+预发行版用 Python 3.12.10、Pillow 12.2.0 和 PyInstaller 6.20.0 构建。复现发布体积时，构建终端的 PATH 只保留构建环境、Python 和 Windows 系统目录，避免收集其他应用目录里的 DLL。
 
 ## 测试
 

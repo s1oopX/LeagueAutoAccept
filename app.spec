@@ -23,15 +23,23 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
-        # 只用到 tkinter + PIL 的绘图，把没用的重家伙全排掉，包小很多
+        # Win32 管理窗口，Pillow 负责绘制卡片。
         'numpy', 'scipy', 'pandas', 'matplotlib', 'IPython', 'pytest',
         'setuptools', 'distutils', 'pip', 'wheel', 'unittest', 'pydoc',
         'PyQt5', 'PyQt6', 'PySide2', 'PySide6', 'wx',
+        'tkinter',
         'PIL.ImageCms', 'PIL.ImageMath', 'PIL.ImageQt', 'PIL.ImageShow',
         'PIL.ImageTk', 'PIL.ImageWin', 'PIL.JpegPresets', 'PIL.PdfParser',
     ] + unused_image_plugins,
     noarchive=False,
 )
+
+# Windows 10 and 11 load the system Universal CRT.
+a.binaries = [
+    entry for entry in a.binaries
+    if entry[0].lower() != 'ucrtbase.dll'
+    and not entry[0].lower().startswith('api-ms-win-crt-')
+]
 
 pyz = PYZ(a.pure)
 
