@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clippy
+        run: |
+          rustup component add clippy
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $exe = "target/release/LeagueAutoAccept.exe"
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          Write-Host "SHA256=$hash"
+
+          $notes = @'
+          Windows 10 / 11 (x64) 单文件发行包，无需安装额外运行时组件。
+
+          ## 文件校验（SHA-256）
+
+          ```text
+          __HASH__
+          ```
+          '@
+          $notes = $notes.Replace('__HASH__', $hash)
+          $notes | Out-File -Encoding utf8 -NoNewline RELEASE_NOTES.md
+
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $exe THIRD-PARTY-NOTICES.txt --clobber
+            gh release edit $tag --notes-file RELEASE_NOTES.md
+          } else {
+            gh release create $tag $exe THIRD-PARTY-NOTICES.txt `
+              --title "LeagueAutoAccept $tag" `
+              --notes-file RELEASE_NOTES.md
+          }
