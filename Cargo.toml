@@ -1,8 +1,10 @@
 [package]
 name = "LeagueAutoAccept"
-version = "2.0.0"
+version = "2.0.1"
 edition = "2021"
 description = "LeagueAutoAccept"
+license = "MIT"
+repository = "https://github.com/s1oopX/LeagueAutoAccept"
 
 [[bin]]
 name = "LeagueAutoAccept"
