@@ -1,75 +1,110 @@
-# LeagueAutoAccept
+<p align="center">
+  <img src="assets/icon.png" alt="LeagueAutoAccept Icon" width="96" height="96" />
+</p>
 
-LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》桌面辅助工具。启用后，它会在匹配成功并弹出确认窗口时自动接受对局。
+<h1 align="center">LeagueAutoAccept</h1>
 
-## 版本说明：v2 全新版与 v1 旧版区分
+<p align="center">
+  适用于 64 位 Windows 系统的《英雄联盟》客户端自动接受对局工具
+</p>
 
-当前默认分支（`main`）为 **v2 全新重构版**，在同一仓库内完成了从 Python 到 **Rust + Win32 + Direct2D** 的底层重写与悬浮界面重设计；早期基于 Python 构建的 **v1 旧版**源码与历史发行包仍完整保留在本仓库的 Git 标签与 Releases 中。
+<p align="center">
+  <a href="https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/Release-v2.0.0-0D9668?style=flat-square" alt="Release v2.0.0" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-1E293B?style=flat-square" alt="Platform Windows x64" />
+  <img src="https://img.shields.io/badge/Language-Rust%202021-334155?style=flat-square" alt="Language Rust" />
+</p>
 
-| 对比项 | v2 全新版（`main` 分支） | v1 旧版（[`v1.0.0`](https://github.com/s1oopX/LeagueAutoAccept/tree/v1.0.0) / [`v1.1.0-beta.1`](https://github.com/s1oopX/LeagueAutoAccept/tree/v1.1.0-beta.1)） |
+---
+
+## 概述
+
+**LeagueAutoAccept** 是一款运行于 64 位 Windows 环境的桌面辅助工具。程序通过《英雄联盟》本地客户端接口（LCU API）监听匹配就绪确认（Ready Check）状态，在功能启用期间自动向本机客户端提交接受对局请求，并提供桌面悬浮窗口用于状态控制与运行指示。
+
+## 版本体系说明
+
+本仓库默认分支（`main`）维护 **v2.x** 原生重构版本，采用 **Rust + Win32 + Direct2D** 实现；早期基于 Python 构建的 **v1.x** 版本源码及发行包作为历史归档，保留在同一仓库的 Git 标签与 Releases 记录中。
+
+| 维度 | v2.x 系列（`main` 分支） | v1.x 系列（[`v1.0.0`](https://github.com/s1oopX/LeagueAutoAccept/tree/v1.0.0) / [`v1.1.0-beta.1`](https://github.com/s1oopX/LeagueAutoAccept/tree/v1.1.0-beta.1)） |
 | --- | --- | --- |
-| 技术栈 | **Rust + Win32 + Direct2D + DirectWrite + Schannel** | Python 3.12 + Tkinter + Pillow（PyInstaller 打包） |
-| 单文件体积 | **约 400 KB** | 10.4 MB ~ 14.5 MB |
-| 启动方式 | **原生 PE 直接启动（毫秒级，零临时目录解压）** | 启动时解压运行时至 `%TEMP%` 目录 |
-| 界面设计 | **全新双层瓷感悬浮卡片**，含状态呼吸灯与 `@s1oopX` 主页胶囊 | 初代单行纯白极简开关条 |
-| 多屏与高分屏 | 支持 **Per-Monitor V2 动态 DPI** 跨屏实时重绘及异形多屏死区防护 | 启动时读取系统级缩放比 |
-| 配置兼容性 | **完全兼容**，直接沿用 `%APPDATA%\lcu-auto-accept\config.json` | `%APPDATA%\lcu-auto-accept\config.json` |
+| 技术实现 | Rust + Win32 API + Direct2D + DirectWrite + Schannel | Python 3.12 + Tkinter + Pillow（PyInstaller 封装） |
+| 分发体积 | 约 406 KB（单文件原生可执行程序） | 10.42 MB ~ 14.50 MB（含内嵌解释器与依赖库） |
+| 启动机制 | 原生 PE 映像直接加载，无运行时临时目录解压 | 启动时解压运行时环境至 `%TEMP%` 目录 |
+| 窗口界面 | 双层结构无边框分层窗口，含状态指示灯与项目主页入口 | 单行圆角开关悬浮窗 |
+| 显示缩放 | 支持 Per-Monitor V2 动态 DPI 跨屏重绘与多显示器边界约束 | 启动时读取系统主缩放比例 |
+| 配置兼容 | 沿用 `%APPDATA%\lcu-auto-accept\config.json`，支持平滑升级 | `%APPDATA%\lcu-auto-accept\config.json` |
 
-## 主要功能
+## 功能特性
 
-- **桌面双层悬浮卡片**：直观展示自动接局开关与实时状态灯，支持平滑缓动切换、任意位置拖拽、屏幕边缘磁吸贴合及跨显示器自适应缩放。
-- **作者与项目直达**：底栏内置可点击的 `@s1oopX` 标识胶囊，单击即可在默认浏览器打开本项目主页。
-- **状态记忆与单实例保护**：重新启动时自动恢复上次的开关状态与卡片坐标，内置系统互斥体防止重复运行。
-- **自动重连与防误触**：客户端重启或换端口后自动重新发现并建立事件监听；对局确认状态机内置防重锁与异常快照核对。
+- **桌面悬浮控制窗口**：提供自动接局开关与状态指示灯，支持窗口拖拽移动、屏幕工作区边缘吸附及跨显示器 DPI 自适应缩放；底栏内置 `@s1oopX` 标识，点击可在默认浏览器访问项目仓库主页。
+- **客户端自动发现与重连**：支持在游戏客户端未启动时先行运行，并在客户端启动、重启或通信端口变更后自动完成凭据重发现与会话恢复。
+- **双通道状态监听与校验**：优先通过 WebSocket 实时订阅客户端事件，当推送通道不可用时自动回退至 HTTP 轮询；内置重复提交抑制机制，并在请求异常中断后重新核验对局确认状态以决定是否重试。
+- **状态持久化与单实例控制**：退出或状态变更时保存开关状态与窗口坐标，重启后自动恢复；通过系统命名互斥体限制重复启动同一实例。
 
-## 下载
+## 系统要求
 
-从以下发行版下载单文件 `LeagueAutoAccept.exe`，双击即可运行，无需安装任何额外运行时：
+- **操作系统**：Windows 10（64 位）或 Windows 11（64 位）
+- **运行环境**：无需安装额外运行时组件（直接调用操作系统内置的 Direct2D、DirectWrite 与 Schannel 系统库）
 
-| 版本系列 | 发布说明 | Windows x64 单文件下载 |
-| --- | --- | --- |
-| **v2 全新版（推荐）** | [v2.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0) | [LeagueAutoAccept.exe（406.5 KB）](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v2.0.0/LeagueAutoAccept.exe) |
-| v1 旧版（Python 归档） | [v1.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.0.0) | [LeagueAutoAccept.exe（14.50 MB）](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v1.0.0/LeagueAutoAccept.exe) |
+## 下载与校验
 
-更新记录和 SHA-256 校验值见各版本的发布说明。可在下载目录打开 PowerShell，执行以下命令并与发布页中的校验值比对。[全部发布记录](https://github.com/s1oopX/LeagueAutoAccept/releases)
+从 [GitHub Releases](https://github.com/s1oopX/LeagueAutoAccept/releases) 下载单文件可执行程序 `LeagueAutoAccept.exe`，无需安装即可直接运行。
+
+| 版本 | 状态 | 发行说明 | Windows x64 下载 | 文件大小 |
+| --- | --- | --- | --- | --- |
+| **v2.0.0** | 当前正式版 | [Release v2.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v2.0.0/LeagueAutoAccept.exe) | 406.5 KB |
+| v1.0.0 | Python 历史归档 | [Release v1.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.0.0) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v1.0.0/LeagueAutoAccept.exe) | 14.50 MB |
+
+下载完成后，可在文件所在目录打开 PowerShell 执行以下命令计算文件哈希值，并与对应发行说明核对：
 
 ```powershell
 Get-FileHash .\LeagueAutoAccept.exe -Algorithm SHA256
 ```
 
-## 快速开始
+`v2.0.0` 正式版 `LeagueAutoAccept.exe` 的 SHA-256 校验值如下：
 
-1. 双击运行 `LeagueAutoAccept.exe`。
-2. 登录《英雄联盟》客户端，确认桌面悬浮卡片右上角开关处于开启（翠绿）状态。
-3. 在游戏客户端正常排队匹配即可。
+```text
+672ff27b1ab4ff25005aaad0bae1e1d438a56829df6d3f56bc499084f9532b92
+```
 
-| 卡片操作 | 效果 |
+## 使用说明
+
+1. 运行 `LeagueAutoAccept.exe`，桌面将显示悬浮控制窗口。
+2. 启动并登录《英雄联盟》客户端，确认悬浮窗口右上角开关处于启用状态。
+3. 在游戏客户端正常发起匹配队列，弹出对局就绪确认时程序将自动完成接受操作。
+
+### 交互操作说明
+
+| 操作方式 | 功能说明 |
 | --- | --- |
-| 单击右上开关 | 暂停或恢复自动接受对局 |
-| 单击右下 `@s1oopX` | 在默认浏览器打开项目主页 |
-| 左键拖动卡片空白区域 | 移动卡片（靠近屏幕边缘自动磁吸） |
-| 右键单击卡片 | 保存位置并退出工具 |
+| 左键单击右上角开关 | 启用或暂停自动接受对局 |
+| 左键单击右下角 `@s1oopX` | 在系统默认浏览器中打开项目主页 |
+| 左键按住窗口空白区域拖动 | 调整窗口屏幕位置（靠近工作区边缘时自动吸附） |
+| 右键单击窗口任意位置 | 保存当前窗口坐标并退出程序 |
 
-首次运行时自动接受默认启用，后续运行会恢复上次保存的开关状态与位置。
+首次启动时自动接受功能默认处于启用状态；后续启动将自动读取上次保存的开关状态与窗口位置。
 
 ## 配置与日志
 
-v2 全新版与 v1 旧版共用同一配置目录 `%APPDATA%\lcu-auto-accept`，升级替换 `.exe` 无需重新配置：
+程序运行期间产生的配置文件与日志统一存储于 `%APPDATA%\lcu-auto-accept` 目录，与 v1.x 版本保持格式兼容：
 
-| 文件 | 用途 |
+| 文件名称 | 说明 |
 | --- | --- |
-| `config.json` | 保存开关状态（`enabled`）与卡片坐标（`x`, `y`） |
-| `app.log` | 记录运行状态与异常日志（超过 512 KB 自动轮转） |
+| `config.json` | 记录自动接受开关状态（`enabled`）及悬浮窗口屏幕坐标（`x`、`y`），采用临时文件原子替换写入 |
+| `app.log` | 记录连接状态变更与异常诊断信息；单文件体积达到 512 KB 时自动轮转为 `app.log.1` |
 
-## 工作原理
+## 技术架构
 
-1. **零磁盘 IO 凭据发现**：优先通过 `NtQueryInformationProcess` 直接从运行中的 `LeagueClientUx.exe` 进程内存读取命令行端口与认证令牌；受限时自动回退至进程目录、注册表安装路径下的 `lockfile` 与最新客户端日志头部。
-2. **原生 TLS 与双模通信**：基于 Windows 系统原生 `Schannel` 建立 `127.0.0.1` 自签名证书加密连接，优先通过 WebSocket 订阅 `OnJsonApiEvent`（支持国服 WAMP 嵌套帧展平），不可用时自动降级为 Keep-Alive HTTP 轮询。
-3. **零空闲 CPU 分层渲染**：界面基于 `UpdateLayeredWindow` + `Direct2D` 矢量抗锯齿与 `DirectWrite` 原生灰阶字体渲染；仅在 160ms 开关过渡动画期间启用定时器，静止状态下无常驻重绘开销。
+1. **客户端凭据发现**：程序优先调用 `NtQueryInformationProcess` 从运行中的 `LeagueClientUx.exe` 进程环境块读取启动命令行参数，提取本地服务端口与认证令牌；当进程内存读取受限时，按序回退检索进程所在目录与注册表安装路径下的 `lockfile` 文件及最新客户端日志头部。
+2. **本地加密通信**：基于系统原生 `Schannel` 组件建立针对 `127.0.0.1` 本地回环地址的 TLS 会话（针对本地自签名客户端证书在回环范围内完成握手），优先通过 WebSocket 订阅 `OnJsonApiEvent` 接收 `/lol-matchmaking/v1/ready-check` 状态事件（兼容嵌套 WAMP 消息格式），连接受阻时自动切换为 HTTP Keep-Alive 轮询。
+3. **分层窗口渲染**：界面基于 Win32 `UpdateLayeredWindow` 机制配合 `Direct2D` 矢量图形接口与 `DirectWrite` 文本布局引擎进行预乘 Alpha 离屏合成；采用事件驱动按需重绘策略，仅在交互状态变化及过渡动画帧期间执行绘制。
 
-## 开发与构建指南
+## 源码构建
 
-准备 64 位 Windows 环境及 Rust MSVC 工具链（`stable-x86_64-pc-windows-msvc`）：
+### 环境要求
+
+- 64 位 Windows 10 / Windows 11
+- Git
+- Rust 工具链（`stable-x86_64-pc-windows-msvc`，Edition 2021）及 Visual Studio C++ Build Tools
 
 ### 获取源码
 
@@ -78,56 +113,60 @@ git clone https://github.com/s1oopX/LeagueAutoAccept.git
 cd LeagueAutoAccept
 ```
 
-### 运行测试
+### 静态检查与单元测试
 
 ```bat
+cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-测试涵盖凭据提取、日志与 `lockfile` 解析、HTTP 重试策略、Chunked Trailer 解析、WebSocket 半帧缓冲、对局窗口生命周期状态机、单实例互斥体及 Direct2D 离屏渲染与命中测试。
+单元测试覆盖命令行与日志凭据解析、HTTP 响应与分块传输解码、WebSocket 帧解析、对局确认状态机转换、单实例互斥控制及图形界面命中测试。
 
-### 编译单文件可执行程序
+### 编译发布版本
 
-直接双击或执行仓库根目录脚本：
+执行仓库根目录下的构建脚本：
 
 ```bat
 build.bat
 ```
 
-或手动执行 Cargo Release 编译：
+或直接使用 Cargo 编译 Release 目标：
 
 ```bat
 cargo build --release
 ```
 
-编译产物位于 `target\release\LeagueAutoAccept.exe`（`build.bat` 会同步复制一份到仓库根目录）。
+编译生成的单文件可执行程序位于 `target\release\LeagueAutoAccept.exe`（执行 `build.bat` 时会同步复制至仓库根目录）。
 
-### 项目结构
+### 仓库目录结构
 
-| 路径 | 用途 |
+| 路径 | 说明 |
 | --- | --- |
-| [src/main.rs](src/main.rs) | 程序入口、单实例检查与线程生命周期编排 |
-| [src/ui.rs](src/ui.rs) | Win32 分层窗口、Direct2D / DirectWrite 矢量渲染与鼠标交互 |
-| [src/lcu.rs](src/lcu.rs) | 客户端凭据发现、Schannel TLS Keep-Alive HTTP 与 WebSocket 协议栈 |
-| [src/worker.rs](src/worker.rs) | WebSocket 事件主循环、HTTP 轮询兜底与对局确认状态机 |
-| [src/win32.rs](src/win32.rs) | 进程快照、内存命令行读取、注册表查询与系统互斥锁封装 |
-| [src/common.rs](src/common.rs) | 原子配置读写、日志轮转与 Per-Monitor V2 DPI 初始化 |
-| [Cargo.toml](Cargo.toml)、[build.rs](build.rs)、[build.bat](build.bat) | 依赖配置、PE 图标/版本资源编译与一键打包脚本 |
+| [src/main.rs](src/main.rs) | 程序入口、单实例互斥检查与工作线程生命周期管理 |
+| [src/ui.rs](src/ui.rs) | Win32 分层窗口管理、Direct2D / DirectWrite 矢量绘制与输入事件处理 |
+| [src/lcu.rs](src/lcu.rs) | LCU 凭据发现、Schannel TLS 封装、HTTP 客户端与 WebSocket 协议实现 |
+| [src/worker.rs](src/worker.rs) | 客户端连接调度、事件监听循环、HTTP 轮询回退与对局确认状态机 |
+| [src/win32.rs](src/win32.rs) | 进程枚举、进程命令行读取、注册表查询与系统互斥体封装 |
+| [src/common.rs](src/common.rs) | 配置文件原子读写、日志轮转输出与高分屏 DPI 感知初始化 |
+| [assets/icon.png](assets/icon.png)、[icon.ico](icon.ico) | 项目文档图标与可执行文件内嵌多尺寸应用图标资源 |
+| [Cargo.toml](Cargo.toml)、[build.rs](build.rs)、[build.bat](build.bat) | 包管理配置、PE 版本/图标资源编译脚本与构建脚本 |
+| [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) | 随编译产物静态链接的第三方开源依赖声明与许可证文本 |
 
-> 如需查阅 v1 Python 版源码，可检出标签：`git checkout v1.0.0`。
+> 如需查阅归档的 v1.x Python 版本源码，可执行 `git checkout v1.0.0` 检出对应标签。
 
 ## 问题反馈与贡献
 
-报告问题时，请注明工具版本（v2 / v1）、Windows 版本、游戏区服及复现步骤，可附脱敏后的 `app.log` 片段，提交至 [GitHub Issues](https://github.com/s1oopX/LeagueAutoAccept/issues)。
+提交问题报告时，请提供程序版本号、Windows 系统版本、所属游戏区服及复现步骤，并视情况附上脱敏后的 `app.log` 相关日志片段，统一提交至 [GitHub Issues](https://github.com/s1oopX/LeagueAutoAccept/issues)。
 
-提交 Pull Request 前请确保 `cargo clippy --all-targets -- -D warnings` 与 `cargo test` 全部通过。
+提交 Pull Request 前，请确保通过 `cargo clippy --all-targets -- -D warnings` 静态检查与 `cargo test` 全部测试用例，并在说明中简述修改内容与验证方式。
 
-项目维护者为 [s1oopX](https://github.com/s1oopX)。
+项目维护者：[s1oopX](https://github.com/s1oopX)。
 
-## 项目声明
+## 免责声明与许可证
 
-本项目为社区独立维护的第三方工具，官方授权状态尚未核实。使用及分发应遵守对应区服的服务协议和第三方应用政策。[Riot 第三方应用政策](https://support.riotgames.com/en-us/riot/events/third-party-applications) · [腾讯游戏许可及服务协议](https://game.qq.com/contract.shtml)
+本项目为社区独立开发与维护的第三方辅助工具，与游戏开发商及运营商无隶属或授权关系。使用与分发本软件时应遵守所在区服适用的服务条款与第三方软件规范：
 
-## 许可证
+- [Riot 第三方应用政策](https://support.riotgames.com/en-us/riot/events/third-party-applications)
+- [腾讯游戏许可及服务协议](https://game.qq.com/contract.shtml)
 
-项目许可证尚未发布。随发行包静态链接的第三方开源组件及其许可证声明见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
+本项目源代码许可证尚未另行发布。二进制发行包所集成的第三方开源组件及其许可证文本详见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
