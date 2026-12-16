@@ -11,6 +11,7 @@ use std::sync::Arc;
 fn main() {
     let dpi_mode = common::init_dpi_awareness();
     if !win32::acquire_single_instance() {
+        common::log("检测到已有实例在运行，退出本次启动");
         return;
     }
 

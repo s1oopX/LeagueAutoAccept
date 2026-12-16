@@ -42,9 +42,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowLongPtrW, IsWindow, KillTimer, LoadCursorW, PostQuitMessage, RegisterClassW,
     SetCursor, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage,
     UpdateLayeredWindow, CREATESTRUCTW, GWLP_USERDATA, HCURSOR, HWND_TOPMOST, IDC_ARROW, IDC_HAND,
-    IDC_SIZEALL, MSG, SWP_NOACTIVATE, SWP_NOSIZE, SW_SHOWNOACTIVATE, ULW_ALPHA, WM_CAPTURECHANGED,
-    WM_CREATE, WM_DESTROY, WM_DPICHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCCREATE,
-    WM_NCDESTROY, WM_RBUTTONUP, WM_SETCURSOR, WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
+    IDC_SIZEALL, MA_NOACTIVATE, MSG, SWP_NOACTIVATE, SWP_NOSIZE, SW_SHOWNOACTIVATE, ULW_ALPHA,
+    WM_CAPTURECHANGED, WM_CREATE, WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCCREATE, WM_NCDESTROY, WM_RBUTTONUP,
+    WM_SETCURSOR, WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     WS_EX_TOPMOST, WS_POPUP,
 };
 
@@ -1043,6 +1044,8 @@ struct WindowCtx {
 }
 
 impl WindowCtx {
+    // 吸附与落盘夹取一律取工作区 rcWork：任务栏/停靠栏所在的那一条不算可用区域，
+    // 否则卡片会被拖到任务栏下方遮挡。rcWork 异常时退回整块显示器。
     fn monitor_bounds_near(pt: POINT) -> (i32, i32, i32, i32) {
         unsafe {
             let hmon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
@@ -1052,11 +1055,12 @@ impl WindowCtx {
                     ..Default::default()
                 };
                 if GetMonitorInfoW(hmon, &mut mi).as_bool() {
-                    let r = mi.rcMonitor;
-                    let w = r.right - r.left;
-                    let h = r.bottom - r.top;
-                    if w > 0 && h > 0 {
-                        return (r.left, r.top, w, h);
+                    for r in [mi.rcWork, mi.rcMonitor] {
+                        let w = r.right - r.left;
+                        let h = r.bottom - r.top;
+                        if w > 0 && h > 0 {
+                            return (r.left, r.top, w, h);
+                        }
                     }
                 }
             }
@@ -1141,6 +1145,10 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
         WM_SETCURSOR => {
             let _ = SetCursor(ctx.current_cursor);
             LRESULT(1)
+        }
+        WM_MOUSEACTIVATE => {
+            // 悬浮卡片永不抢前台/键盘焦点：避免点击开关时把正在运行的游戏顶掉
+            LRESULT(MA_NOACTIVATE as isize)
         }
         WM_MOUSEMOVE => {
             let x = loword_signed(lparam.0);
@@ -1333,6 +1341,32 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             }
             LRESULT(0)
         }
+        WM_DISPLAYCHANGE => {
+            // 显示器热插拔/分辨率切换后，窗口可能整个落在已消失的区域里。
+            // 这里立即夹回最近显示器的工作区，避免右键退出都够不到的“死窗口”。
+            if ctx.pressed {
+                let mut pt = POINT::default();
+                if GetCursorPos(&mut pt).is_ok() {
+                    ctx.press_root = (pt.x, pt.y);
+                }
+            }
+            ctx.clamp_into_desktop();
+            if ctx.pressed {
+                ctx.press_win = ctx.pos;
+            }
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                ctx.pos.0,
+                ctx.pos.1,
+                ctx.renderer.m.win_w,
+                ctx.renderer.m.win_h,
+                SWP_NOACTIVATE,
+            );
+            ctx.renderer
+                .present(hwnd, ctx.pos.0, ctx.pos.1, ctx.anim_pos, ctx.hover_author);
+            LRESULT(0)
+        }
         WM_DPICHANGED => {
             let new_dpi = GetDpiForWindow(hwnd);
             if new_dpi > 0 {
@@ -1435,7 +1469,7 @@ pub fn run(cfg: Config, state: Arc<SharedState>, dpi_mode: &str) -> windows::cor
 
         let title_w = to_wide(APP_LABEL);
         let hwnd = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             PCWSTR(class_name.as_ptr()),
             PCWSTR(title_w.as_ptr()),
             WS_POPUP,
