@@ -963,13 +963,22 @@ mod tests {
         }
     }
 
-    fn mock_http<S: Read + Write>(stream: &mut S, mut head: String, accepts: Arc<AtomicUsize>) {
+    fn mock_http<S: Read + Write>(
+        stream: &mut S,
+        mut head: String,
+        accepts: Arc<AtomicUsize>,
+        probe_ready: bool,
+    ) {
         loop {
             let mut parts = head.lines().next().unwrap_or("").split_whitespace();
             let method = parts.next().unwrap_or("");
             let path = parts.next().unwrap_or("");
             let (status, reason, body) = if method == "GET" && path == lcu::READY_CHECK {
-                (200, "OK", MOCK_READY_CHECK_BODY)
+                if probe_ready {
+                    (200, "OK", MOCK_READY_CHECK_BODY)
+                } else {
+                    (404, "Not Found", "")
+                }
             } else if method == "POST" && path == lcu::ACCEPT {
                 accepts.fetch_add(1, Ordering::SeqCst);
                 (204, "No Content", "")
@@ -995,7 +1004,12 @@ mod tests {
         }
     }
 
-    fn mock_handle_conn(cert: CertContext, sock: TcpStream, accepts: Arc<AtomicUsize>) {
+    fn mock_handle_conn(
+        cert: CertContext,
+        sock: TcpStream,
+        accepts: Arc<AtomicUsize>,
+        probe_ready: bool,
+    ) {
         // Windows 上 accept() 出来的 socket 会继承监听端的非阻塞模式，这里显式切回阻塞
         let _ = sock.set_nonblocking(false);
         let _ = sock.set_read_timeout(Some(Duration::from_secs(5)));
@@ -1021,7 +1035,7 @@ mod tests {
         if is_ws {
             mock_ws(&mut tls, &head);
         } else {
-            mock_http(&mut tls, head, accepts);
+            mock_http(&mut tls, head, accepts, probe_ready);
         }
     }
 
@@ -1032,7 +1046,7 @@ mod tests {
     }
 
     impl MockServer {
-        fn start(accepts: Arc<AtomicUsize>) -> Self {
+        fn start(accepts: Arc<AtomicUsize>, probe_ready: bool) -> Self {
             let listener = TcpListener::bind(("127.0.0.1", 0)).expect("绑定 mock 端口");
             let port = listener.local_addr().expect("读取 mock 端口").port();
             listener.set_nonblocking(true).expect("设置非阻塞监听");
@@ -1045,7 +1059,9 @@ mod tests {
                         Ok((sock, _)) => {
                             let cert = cert.clone();
                             let accepts = accepts.clone();
-                            thread::spawn(move || mock_handle_conn(cert, sock, accepts));
+                            thread::spawn(move || {
+                                mock_handle_conn(cert, sock, accepts, probe_ready)
+                            });
                         }
                         Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                             thread::sleep(Duration::from_millis(10));
@@ -1071,10 +1087,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn test_e2e_tls_ws_accept_against_local_mock() {
+    fn run_accept_e2e(probe_ready: bool) {
         let accepts = Arc::new(AtomicUsize::new(0));
-        let server = MockServer::start(accepts.clone());
+        let server = MockServer::start(accepts.clone(), probe_ready);
         let creds = Creds {
             port: server.port,
             token: "e2e_secret_tok".into(),
@@ -1128,5 +1143,16 @@ mod tests {
             stop_ms < 1000,
             "abort_active_io 应瞬时唤醒阻塞读（远早于 2s 读超时），实际 {stop_ms}ms"
         );
+    }
+
+    #[test]
+    fn test_e2e_tls_ws_accept_against_local_mock() {
+        run_accept_e2e(true);
+    }
+
+    #[test]
+    fn test_e2e_ws_event_accepts_when_probe_is_empty() {
+        // HTTP 探测保持 404，确保接受动作只能由 WebSocket 事件触发
+        run_accept_e2e(false);
     }
 }
