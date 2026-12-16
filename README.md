@@ -9,7 +9,7 @@ LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》桌面�
 | 对比项 | v2 全新版（`main` 分支） | v1 旧版（[`v1.0.0`](https://github.com/s1oopX/LeagueAutoAccept/tree/v1.0.0) / [`v1.1.0-beta.1`](https://github.com/s1oopX/LeagueAutoAccept/tree/v1.1.0-beta.1)） |
 | --- | --- | --- |
 | 技术栈 | **Rust + Win32 + Direct2D + DirectWrite + Schannel** | Python 3.12 + Tkinter + Pillow（PyInstaller 打包） |
-| 单文件体积 | **约 350 KB** | 10.4 MB ~ 14.5 MB |
+| 单文件体积 | **约 400 KB** | 10.4 MB ~ 14.5 MB |
 | 启动方式 | **原生 PE 直接启动（毫秒级，零临时目录解压）** | 启动时解压运行时至 `%TEMP%` 目录 |
 | 界面设计 | **全新双层瓷感悬浮卡片**，含状态呼吸灯与 `@s1oopX` 主页胶囊 | 初代单行纯白极简开关条 |
 | 多屏与高分屏 | 支持 **Per-Monitor V2 动态 DPI** 跨屏实时重绘及异形多屏死区防护 | 启动时读取系统级缩放比 |
@@ -28,7 +28,7 @@ LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》桌面�
 
 | 版本系列 | 发布说明 | Windows x64 单文件下载 |
 | --- | --- | --- |
-| **v2 全新版（推荐）** | [v2.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0) | [LeagueAutoAccept.exe（350.5 KB）](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v2.0.0/LeagueAutoAccept.exe) |
+| **v2 全新版（推荐）** | [v2.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0) | [LeagueAutoAccept.exe（406.5 KB）](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v2.0.0/LeagueAutoAccept.exe) |
 | v1 旧版（Python 归档） | [v1.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.0.0) | [LeagueAutoAccept.exe（14.50 MB）](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v1.0.0/LeagueAutoAccept.exe) |
 
 更新记录和 SHA-256 校验值见各版本的发布说明。可在下载目录打开 PowerShell，执行以下命令并与发布页中的校验值比对。[全部发布记录](https://github.com/s1oopX/LeagueAutoAccept/releases)
