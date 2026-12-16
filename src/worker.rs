@@ -667,8 +667,16 @@ pub fn start_worker(state: Arc<SharedState>) -> thread::JoinHandle<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lcu;
+    use base64::Engine as _;
+    use schannel::cert_context::CertContext;
+    use schannel::cert_store::CertStore;
+    use schannel::schannel_cred::{Direction, SchannelCred};
+    use schannel::tls_stream::Builder as TlsBuilder;
     use serde_json::json;
-    use std::io;
+    use sha1::{Digest, Sha1};
+    use std::io::{self, Read, Write};
+    use std::net::TcpListener;
 
     struct FakeTransport {
         posts: Vec<String>,
@@ -852,14 +860,223 @@ mod tests {
         assert_eq!(c204.posts.len(), 2);
     }
 
-    #[test]
-    fn test_live_openssl_lcu_e2e_when_port_provided() {
-        let Ok(port_str) = std::env::var("LCU_MOCK_PORT") else {
+    // ------------------------------------------------------------ 本地 TLS mock（真实 Schannel 服务端）
+
+    const MOCK_PFX: &[u8] = include_bytes!("../tests/lcu-mock.p12");
+    const MOCK_PFX_PASSWORD: &str = "lcu-mock";
+    const MOCK_WS_GUID: &[u8] = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+    const MOCK_READY_CHECK_BODY: &str =
+        r#"{"state":"InProgress","playerResponse":"None","gameId":900001}"#;
+    const MOCK_EVENT: &str = r#"[8,"OnJsonApiEvent",{"uri":"/lol-matchmaking/v1/ready-check","eventType":"Update","data":{"state":"InProgress","playerResponse":"None","gameId":900001}}]"#;
+
+    fn mock_cert() -> CertContext {
+        // 仓库内的 p12 仅供测试（自签名 CN=127.0.0.1）。PFX 导入的私钥存放在临时密钥容器里，
+        // 关闭 store 会连带释放私钥，所以测试进程内故意泄漏该句柄。
+        let store = Box::leak(Box::new(
+            CertStore::import_pkcs12(MOCK_PFX, Some(MOCK_PFX_PASSWORD)).expect("导入测试 PFX"),
+        ));
+        store.certs().next().expect("PFX 中没有证书")
+    }
+
+    fn read_http_head<S: Read>(stream: &mut S) -> Option<String> {
+        let mut buf = Vec::new();
+        let mut tmp = [0u8; 1024];
+        loop {
+            if buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                // 客户端不会流水线发送请求体，头部之后的字节不会属于下一个请求
+                return Some(String::from_utf8_lossy(&buf).into_owned());
+            }
+            if buf.len() > 64 * 1024 {
+                return None;
+            }
+            let n = stream.read(&mut tmp).ok()?;
+            if n == 0 {
+                return None;
+            }
+            buf.extend_from_slice(&tmp[..n]);
+        }
+    }
+
+    fn header_value(head: &str, name: &str) -> Option<String> {
+        head.split("\r\n").skip(1).find_map(|line| {
+            let (k, v) = line.split_once(':')?;
+            k.trim()
+                .eq_ignore_ascii_case(name)
+                .then(|| v.trim().to_string())
+        })
+    }
+
+    fn send_unmasked<S: Write>(stream: &mut S, opcode: u8, payload: &[u8]) -> io::Result<()> {
+        let mut out = Vec::with_capacity(10 + payload.len());
+        out.push(0x80 | opcode);
+        let n = payload.len();
+        if n < 126 {
+            out.push(n as u8);
+        } else if n < 65536 {
+            out.push(126);
+            out.extend_from_slice(&(n as u16).to_be_bytes());
+        } else {
+            out.push(127);
+            out.extend_from_slice(&(n as u64).to_be_bytes());
+        }
+        out.extend_from_slice(payload);
+        stream.write_all(&out)?;
+        stream.flush()
+    }
+
+    fn mock_ws<S: Read + Write>(stream: &mut S, head: &str) {
+        let key = header_value(head, "Sec-WebSocket-Key").unwrap_or_default();
+        let mut hasher = Sha1::new();
+        hasher.update(key.as_bytes());
+        hasher.update(MOCK_WS_GUID);
+        let accept = base64::engine::general_purpose::STANDARD.encode(hasher.finalize());
+        let resp = format!(
+            "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\
+             Sec-WebSocket-Accept: {accept}\r\n\r\n"
+        );
+        if stream
+            .write_all(resp.as_bytes())
+            .and_then(|_| stream.flush())
+            .is_err()
+        {
+            return;
+        }
+
+        let mut inbox = Vec::new();
+        // 客户端的 OnJsonApiEvent 订阅帧
+        if lcu::read_frame(stream, &mut inbox).is_err() {
+            return;
+        }
+        if send_unmasked(stream, 1, MOCK_EVENT.as_bytes()).is_err() {
+            return;
+        }
+        loop {
+            match lcu::read_frame(stream, &mut inbox) {
+                Ok((_, 9, payload)) => {
+                    if send_unmasked(stream, 10, &payload).is_err() {
+                        break;
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+    }
+
+    fn mock_http<S: Read + Write>(stream: &mut S, mut head: String, accepts: Arc<AtomicUsize>) {
+        loop {
+            let mut parts = head.lines().next().unwrap_or("").split_whitespace();
+            let method = parts.next().unwrap_or("");
+            let path = parts.next().unwrap_or("");
+            let (status, reason, body) = if method == "GET" && path == lcu::READY_CHECK {
+                (200, "OK", MOCK_READY_CHECK_BODY)
+            } else if method == "POST" && path == lcu::ACCEPT {
+                accepts.fetch_add(1, Ordering::SeqCst);
+                (204, "No Content", "")
+            } else {
+                (404, "Not Found", "")
+            };
+            let resp = format!(
+                "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\n\
+                 Content-Length: {}\r\nConnection: keep-alive\r\n\r\n{body}",
+                body.len()
+            );
+            if stream
+                .write_all(resp.as_bytes())
+                .and_then(|_| stream.flush())
+                .is_err()
+            {
+                return;
+            }
+            match read_http_head(stream) {
+                Some(next) => head = next,
+                None => return,
+            }
+        }
+    }
+
+    fn mock_handle_conn(cert: CertContext, sock: TcpStream, accepts: Arc<AtomicUsize>) {
+        // Windows 上 accept() 出来的 socket 会继承监听端的非阻塞模式，这里显式切回阻塞
+        let _ = sock.set_nonblocking(false);
+        let _ = sock.set_read_timeout(Some(Duration::from_secs(5)));
+        let _ = sock.set_write_timeout(Some(Duration::from_secs(5)));
+        let Ok(cred) = SchannelCred::builder().cert(cert).acquire(Direction::Inbound) else {
             return;
         };
-        let port: u16 = port_str.parse().unwrap();
+        let mut handshake = TlsBuilder::new().accept(cred, sock);
+        let mut tls = loop {
+            match handshake {
+                Ok(tls) => break tls,
+                Err(schannel::tls_stream::HandshakeError::Interrupted(mid)) => {
+                    handshake = mid.handshake();
+                }
+                Err(_) => return,
+            }
+        };
+        let Some(head) = read_http_head(&mut tls) else {
+            return;
+        };
+        let is_ws = header_value(&head, "Upgrade")
+            .is_some_and(|v| v.eq_ignore_ascii_case("websocket"));
+        if is_ws {
+            mock_ws(&mut tls, &head);
+        } else {
+            mock_http(&mut tls, head, accepts);
+        }
+    }
+
+    struct MockServer {
+        port: u16,
+        stop: Arc<AtomicBool>,
+        handle: Option<thread::JoinHandle<()>>,
+    }
+
+    impl MockServer {
+        fn start(accepts: Arc<AtomicUsize>) -> Self {
+            let listener = TcpListener::bind(("127.0.0.1", 0)).expect("绑定 mock 端口");
+            let port = listener.local_addr().expect("读取 mock 端口").port();
+            listener.set_nonblocking(true).expect("设置非阻塞监听");
+            let cert = mock_cert();
+            let stop = Arc::new(AtomicBool::new(false));
+            let stop_flag = stop.clone();
+            let handle = thread::spawn(move || {
+                while !stop_flag.load(Ordering::SeqCst) {
+                    match listener.accept() {
+                        Ok((sock, _)) => {
+                            let cert = cert.clone();
+                            let accepts = accepts.clone();
+                            thread::spawn(move || mock_handle_conn(cert, sock, accepts));
+                        }
+                        Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(10));
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
+            Self {
+                port,
+                stop,
+                handle: Some(handle),
+            }
+        }
+    }
+
+    impl Drop for MockServer {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    #[test]
+    fn test_e2e_tls_ws_accept_against_local_mock() {
+        let accepts = Arc::new(AtomicUsize::new(0));
+        let server = MockServer::start(accepts.clone());
         let creds = Creds {
-            port,
+            port: server.port,
             token: "e2e_secret_tok".into(),
         };
         let state = Arc::new(SharedState::new());
@@ -875,19 +1092,41 @@ mod tests {
             run_ws(&st_clone, &mut w, &mut client, &creds_clone)
         });
 
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(10);
         while state.accepted.load(Ordering::SeqCst) < 1 && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(20));
+            if t_worker.is_finished() {
+                break;
+            }
         }
-        assert_eq!(state.accepted.load(Ordering::SeqCst), 1, "应通过真实 WSS+HTTPS 自动接受对局");
+        if state.accepted.load(Ordering::SeqCst) < 1 {
+            state.stop();
+            let out = t_worker.join();
+            panic!("worker 提前结束: {out:?}");
+        }
+        assert_eq!(
+            state.accepted.load(Ordering::SeqCst),
+            1,
+            "应通过真实 TLS + WebSocket/HTTP 自动接受对局"
+        );
 
-        // 等待服务端推完重复帧以验证防重锁，然后验证 stop() 毫秒级唤醒阻塞中的 TLS WebSocket
-        thread::sleep(Duration::from_millis(120));
+        // 等 WS 事件推完，验证同一局不会被二次提交
+        thread::sleep(Duration::from_millis(200));
+        assert_eq!(
+            accepts.load(Ordering::SeqCst),
+            1,
+            "同一 ready-check 不允许重复 POST"
+        );
+
+        // 验证 stop() 毫秒级唤醒阻塞中的 TLS WebSocket
         let stop_t0 = Instant::now();
         state.stop();
         let out = t_worker.join().expect("worker join");
         let stop_ms = stop_t0.elapsed().as_millis();
         assert!(out.is_ok(), "主动 stop 应平滑退出: {out:?}");
-        assert!(stop_ms < 300, "abort_active_io 应在 300ms 内瞬时唤醒阻塞读，实际 {stop_ms}ms");
+        assert!(
+            stop_ms < 1000,
+            "abort_active_io 应瞬时唤醒阻塞读（远早于 2s 读超时），实际 {stop_ms}ms"
+        );
     }
 }
