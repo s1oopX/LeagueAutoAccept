@@ -24,12 +24,14 @@ LeagueAutoAccept 是一款适用于 64 位 Windows 的《英雄联盟》桌面�
 
 ## 下载
 
-前往 [GitHub Releases](https://github.com/s1oopX/LeagueAutoAccept/releases) 下载对应版本的单文件 `LeagueAutoAccept.exe`，双击即可直接运行，无需安装额外依赖：
+从以下发行版下载单文件 `LeagueAutoAccept.exe`，双击即可运行，无需安装任何额外运行时：
 
-- **v2.x 系列（推荐）**：全新 Rust 原生重构版，体积约 350 KB，瞬时启动。
-- **v1.x 历史版本**：旧版 Python 单文件发行版（[v1.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.0.0) / [v1.1.0-beta.1](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.1.0-beta.1)）。
+| 版本系列 | 发布说明 | Windows x64 单文件下载 |
+| --- | --- | --- |
+| **v2 全新版（推荐）** | [v2.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0) | [LeagueAutoAccept.exe（350.5 KB）](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v2.0.0/LeagueAutoAccept.exe) |
+| v1 旧版（Python 归档） | [v1.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.0.0) | [LeagueAutoAccept.exe（14.50 MB）](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v1.0.0/LeagueAutoAccept.exe) |
 
-可在下载目录打开 PowerShell，计算文件 SHA-256 并与发布页说明比对：
+更新记录和 SHA-256 校验值见各版本的发布说明。可在下载目录打开 PowerShell，执行以下命令并与发布页中的校验值比对。[全部发布记录](https://github.com/s1oopX/LeagueAutoAccept/releases)
 
 ```powershell
 Get-FileHash .\LeagueAutoAccept.exe -Algorithm SHA256
