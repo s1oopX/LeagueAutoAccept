@@ -1,4 +1,4 @@
-LeagueAutoAccept v2.0.0 - Third-Party Open Source Notices
+LeagueAutoAccept v2.x - Third-Party Open Source Notices
 
 This distribution (v2.x, Rust + Win32 + Direct2D edition) statically links the
 following open-source Rust crates. Notices for legacy v1.x (Python edition)
