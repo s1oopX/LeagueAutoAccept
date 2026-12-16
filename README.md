@@ -10,6 +10,8 @@
 
 <p align="center">
   <a href="https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/Release-v2.0.0-0D9668?style=flat-square" alt="Release v2.0.0" /></a>
+  <a href="https://github.com/s1oopX/LeagueAutoAccept/actions/workflows/ci.yml"><img src="https://github.com/s1oopX/LeagueAutoAccept/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/License-MIT-0D9668?style=flat-square" alt="License MIT" />
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-1E293B?style=flat-square" alt="Platform Windows x64" />
   <img src="https://img.shields.io/badge/Language-Rust%202021-334155?style=flat-square" alt="Language Rust" />
 </p>
@@ -19,6 +21,10 @@
 ## 概述
 
 **LeagueAutoAccept** 是一款运行于 64 位 Windows 环境的桌面辅助工具。程序通过《英雄联盟》本地客户端接口（LCU API）监听匹配就绪确认（Ready Check）状态，在功能启用期间自动向本机客户端提交接受对局请求，并提供桌面悬浮窗口用于状态控制与运行指示。
+
+<p align="center">
+  <img src="assets/screenshot.png" alt="LeagueAutoAccept 悬浮窗口" width="420" />
+</p>
 
 ## 版本体系说明
 
@@ -35,7 +41,7 @@
 
 ## 功能特性
 
-- **桌面悬浮控制窗口**：提供自动接局开关与状态指示灯，支持窗口拖拽移动、屏幕工作区边缘吸附及跨显示器 DPI 自适应缩放；底栏内置 `@s1oopX` 标识，点击可在默认浏览器访问项目仓库主页。
+- **桌面悬浮控制窗口**：提供自动接局开关与状态指示灯，支持窗口拖拽移动、屏幕工作区边缘吸附及跨显示器 DPI 自适应缩放；窗口不抢占前台焦点，点击开关不会导致正在运行的游戏失去焦点或最小化；底栏内置 `@s1oopX` 标识，点击可在默认浏览器访问项目仓库主页。
 - **客户端自动发现与重连**：支持在游戏客户端未启动时先行运行，并在客户端启动、重启或通信端口变更后自动完成凭据重发现与会话恢复。
 - **双通道状态监听与校验**：优先通过 WebSocket 实时订阅客户端事件，当推送通道不可用时自动回退至 HTTP 轮询；内置重复提交抑制机制，并在请求异常中断后重新核验对局确认状态以决定是否重试。
 - **状态持久化与单实例控制**：退出或状态变更时保存开关状态与窗口坐标，重启后自动恢复；通过系统命名互斥体限制重复启动同一实例。
@@ -52,6 +58,7 @@
 | 版本 | 状态 | 发行说明 | Windows x64 下载 | 文件大小 |
 | --- | --- | --- | --- | --- |
 | **v2.0.0** | 当前正式版 | [Release v2.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v2.0.0/LeagueAutoAccept.exe) | 406.5 KB |
+| v1.1.0-beta.1 | Python 预发布归档 | [Release v1.1.0-beta.1](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.1.0-beta.1) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v1.1.0-beta.1/LeagueAutoAccept.exe) | 10.42 MB |
 | v1.0.0 | Python 历史归档 | [Release v1.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.0.0) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v1.0.0/LeagueAutoAccept.exe) | 14.50 MB |
 
 下载完成后，可在文件所在目录打开 PowerShell 执行以下命令计算文件哈希值，并与对应发行说明核对：
@@ -120,7 +127,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-单元测试覆盖命令行与日志凭据解析、HTTP 响应与分块传输解码、WebSocket 帧解析、对局确认状态机转换、单实例互斥控制及图形界面命中测试。
+单元测试覆盖命令行与日志凭据解析、HTTP 响应与分块传输解码、WebSocket 帧解析、对局确认状态机转换、单实例互斥控制及图形界面命中测试。其中端到端用例会在本机拉起一个基于系统 `Schannel` 的 TLS/WebSocket 模拟 LCU 服务端（`tests/lcu-mock.p12` 为一次性自签名测试证书），真实走通 TLS 握手、WebSocket 订阅与接受请求提交链路，无需运行游戏客户端。
 
 ### 编译发布版本
 
@@ -149,7 +156,10 @@ cargo build --release
 | [src/win32.rs](src/win32.rs) | 进程枚举、进程命令行读取、注册表查询与系统互斥体封装 |
 | [src/common.rs](src/common.rs) | 配置文件原子读写、日志轮转输出与高分屏 DPI 感知初始化 |
 | [assets/icon.png](assets/icon.png)、[icon.ico](icon.ico) | 项目文档图标与可执行文件内嵌多尺寸应用图标资源 |
-| [Cargo.toml](Cargo.toml)、[build.rs](build.rs)、[build.bat](build.bat) | 包管理配置、PE 版本/图标资源编译脚本与构建脚本 |
+| [tests/lcu-mock.p12](tests/lcu-mock.p12) | 端到端测试专用自签名证书与私钥（仅测试用途，请勿用于任何真实环境） |
+| [Cargo.toml](Cargo.toml)、[build.rs](build.rs)、[build.bat](build.bat)、[rust-toolchain.toml](rust-toolchain.toml) | 包管理配置、PE 版本/图标资源编译脚本、构建脚本与工具链固定 |
+| [.github/workflows](.github/workflows) | GitHub Actions：提交/PR 执行 Clippy、测试与构建校验，推送 `v*` 标签时自动发布 Release |
+| [LICENSE](LICENSE) | MIT 许可证 |
 | [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) | 随编译产物静态链接的第三方开源依赖声明与许可证文本 |
 
 > 如需查阅归档的 v1.x Python 版本源码，可执行 `git checkout v1.0.0` 检出对应标签。
@@ -169,4 +179,4 @@ cargo build --release
 - [Riot 第三方应用政策](https://support.riotgames.com/en-us/riot/events/third-party-applications)
 - [腾讯游戏许可及服务协议](https://game.qq.com/contract.shtml)
 
-本项目源代码许可证尚未另行发布。二进制发行包所集成的第三方开源组件及其许可证文本详见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
+本项目源代码采用 [MIT 许可证](LICENSE) 发布。二进制发行包所集成的第三方开源组件及其许可证文本详见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
