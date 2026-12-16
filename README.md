@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/Release-v2.0.0-0D9668?style=flat-square" alt="Release v2.0.0" /></a>
+  <a href="https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.1"><img src="https://img.shields.io/badge/Release-v2.0.1-0D9668?style=flat-square" alt="Release v2.0.1" /></a>
   <a href="https://github.com/s1oopX/LeagueAutoAccept/actions/workflows/ci.yml"><img src="https://github.com/s1oopX/LeagueAutoAccept/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/License-MIT-0D9668?style=flat-square" alt="License MIT" />
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-1E293B?style=flat-square" alt="Platform Windows x64" />
@@ -33,7 +33,7 @@
 | 维度 | v2.x 系列（`main` 分支） | v1.x 系列（[`v1.0.0`](https://github.com/s1oopX/LeagueAutoAccept/tree/v1.0.0) / [`v1.1.0-beta.1`](https://github.com/s1oopX/LeagueAutoAccept/tree/v1.1.0-beta.1)） |
 | --- | --- | --- |
 | 技术实现 | Rust + Win32 API + Direct2D + DirectWrite + Schannel | Python 3.12 + Tkinter + Pillow（PyInstaller 封装） |
-| 分发体积 | 约 406 KB（单文件原生可执行程序） | 10.42 MB ~ 14.50 MB（含内嵌解释器与依赖库） |
+| 分发体积 | 约 407 KB（单文件原生可执行程序） | 10.42 MB ~ 14.50 MB（含内嵌解释器与依赖库） |
 | 启动机制 | 原生 PE 映像直接加载，无运行时临时目录解压 | 启动时解压运行时环境至 `%TEMP%` 目录 |
 | 窗口界面 | 双层结构无边框分层窗口，含状态指示灯与项目主页入口 | 单行圆角开关悬浮窗 |
 | 显示缩放 | 支持 Per-Monitor V2 动态 DPI 跨屏重绘与多显示器边界约束 | 启动时读取系统主缩放比例 |
@@ -57,7 +57,8 @@
 
 | 版本 | 状态 | 发行说明 | Windows x64 下载 | 文件大小 |
 | --- | --- | --- | --- | --- |
-| **v2.0.0** | 当前正式版 | [Release v2.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v2.0.0/LeagueAutoAccept.exe) | 406.5 KB |
+| **v2.0.1** | 当前正式版 | [Release v2.0.1](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.1) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v2.0.1/LeagueAutoAccept.exe) | 407.0 KB |
+| v2.0.0 | 上一版本 | [Release v2.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v2.0.0) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v2.0.0/LeagueAutoAccept.exe) | 406.5 KB |
 | v1.1.0-beta.1 | Python 预发布归档 | [Release v1.1.0-beta.1](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.1.0-beta.1) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v1.1.0-beta.1/LeagueAutoAccept.exe) | 10.42 MB |
 | v1.0.0 | Python 历史归档 | [Release v1.0.0](https://github.com/s1oopX/LeagueAutoAccept/releases/tag/v1.0.0) | [LeagueAutoAccept.exe](https://github.com/s1oopX/LeagueAutoAccept/releases/download/v1.0.0/LeagueAutoAccept.exe) | 14.50 MB |
 
@@ -67,10 +68,10 @@
 Get-FileHash .\LeagueAutoAccept.exe -Algorithm SHA256
 ```
 
-`v2.0.0` 正式版 `LeagueAutoAccept.exe` 的 SHA-256 校验值如下：
+`v2.0.1` 正式版 `LeagueAutoAccept.exe` 的 SHA-256 校验值如下：
 
 ```text
-672ff27b1ab4ff25005aaad0bae1e1d438a56829df6d3f56bc499084f9532b92
+aed4fa5175db5dbd04279f860d6ac91e30cf313a89a92617830ce6f2c716aa55
 ```
 
 ## 使用说明
